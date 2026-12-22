@@ -12,6 +12,9 @@ step: `vercel.json` serves the `public` folder. Each push to `main` updates the 
     python3 -m http.server 8000 --directory public
 Then open http://localhost:8000.
 
+## Lives
+Each run has three lives (`LIVES` in `game.js`). A magic shield blocks a bump without costing one.
+
 ## Controls
 Swipe left or right to change lane, up to jump, down to slide. On a keyboard use
 the arrow keys or WASD; Esc pauses.

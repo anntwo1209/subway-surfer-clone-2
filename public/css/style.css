@@ -20,7 +20,7 @@ h1,h2,.num{font-family:"Baloo 2",system-ui,sans-serif;font-weight:800;line-heigh
 #stars{color:var(--gold);font-weight:800}
 #btns{display:flex;gap:8px;pointer-events:auto}
 #btns button{width:48px;padding:0}
-#quest{position:absolute;top:calc(var(--pt) + 76px);left:var(--pl);right:var(--pr);max-width:340px;margin:auto;background:rgba(28,17,66,.7);border:1px solid var(--line);border-radius:14px;padding:7px 12px;font-size:14px;text-align:center}
+#quest{position:absolute;top:calc(var(--pt) + 100px);left:var(--pl);right:var(--pr);max-width:340px;margin:auto;background:rgba(28,17,66,.7);border:1px solid var(--line);border-radius:14px;padding:7px 12px;font-size:14px;text-align:center}
 #bar{height:6px;background:rgba(255,255,255,.15);border-radius:6px;margin-top:5px;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--aqua),var(--gold))}
 #powers{position:absolute;bottom:var(--pb);left:0;right:0;display:flex;gap:8px;justify-content:center}

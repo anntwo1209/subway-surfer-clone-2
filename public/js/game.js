@@ -168,12 +168,14 @@ function initAudio(){try{ac=ac||new(window.AudioContext||window.webkitAudioConte
 
 /* ---------- game state ---------- */
 let state='title',pick=store.get('pick','merlion'),hero,items=[];
-let lane,x,y,vy,slide,speed,dist,score,stars,time,nextRow,power,invuln,safeLane,woke,toastT,shake=0;
+const LIVES=3;
+let lives,hurt,lane,x,y,vy,slide,speed,dist,score,stars,time,nextRow,power,invuln,safeLane,woke,toastT,shake=0;
 const shield=new T.Mesh(G.ball,new T.MeshBasicMaterial({color:0x6ff0e6,transparent:true,opacity:.24,blending:T.AdditiveBlending,depthWrite:false}));shield.scale.setScalar(2.3);scene.add(shield);
 function setHero(){if(hero)scene.remove(hero);hero=makeCreature(pick);scene.add(hero)}
 function clearItems(){items.forEach(i=>scene.remove(i.m));items=[]}
+function hearts(){$('lives').textContent='❤️'.repeat(lives)+'🖤'.repeat(LIVES-lives);$('lives').setAttribute('aria-label',lives+' of '+LIVES+' lives left')}
 function reset(){
-  clearItems();lane=1;x=0;y=0;vy=0;slide=0;speed=14;dist=0;score=0;stars=0;time=0;nextRow=28;invuln=0;safeLane=1;woke=[];
+  clearItems();lives=LIVES;hurt=0;hero.visible=true;hearts();lane=1;x=0;y=0;vy=0;slide=0;speed=14;dist=0;score=0;stars=0;time=0;nextRow=28;invuln=0;safeLane=1;woke=[];
   power={magnet:0,shield:0,double:0};hero.position.set(0,0,0);hero.rotation.set(0,0,0);
 }
 
@@ -259,7 +261,7 @@ function chapterLine(){
   if(story.ch>=CHAPTERS.length)return'All five landmarks are awake. Run for your best score!';
   const c=CHAPTERS[story.ch];return`Chapter ${story.ch+1} of ${CHAPTERS.length}: ${c.name} · ${c.goal} ${Math.floor(story.n)}/${c.need}`;
 }
-function toTitle(){state='title';clearItems();setChapter();hero.position.set(0,0,0);hero.rotation.set(0,0,0);x=y=0;slide=0;shield.visible=false;$('chapter').textContent=chapterLine();show('title')}
+function toTitle(){state='title';hurt=0;clearItems();setChapter();hero.position.set(0,0,0);hero.rotation.set(0,0,0);x=y=0;slide=0;shield.visible=false;$('chapter').textContent=chapterLine();show('title')}
 function start(){initAudio();state='play';reset();setChapter();show('');quest();$('powers').textContent='';toast(story.ch<CHAPTERS.length?CHAPTERS[story.ch].name:'Singapura is awake',1.8);if(document.activeElement)document.activeElement.blur()}
 function pauseGame(){if(state!=='play')return;state='paused';show('paused')}
 function resume(){state='play';show('');last=performance.now()}
@@ -293,7 +295,8 @@ function gameOver(){
 
 /* ---------- update ---------- */
 function update(dt){
-  if(state==='over'){shake=Math.max(0,shake-dt);return}
+  if(shake>0)shake=Math.max(0,shake-dt);
+  if(state==='over')return;
   if(state==='paused')return;
   const playing=state==='play';
   const v=playing?speed:5;
@@ -310,6 +313,7 @@ function update(dt){
   if(y>0||vy>0){vy-=36*dt;y+=vy*dt;if(y<=0){y=0;vy=0}}
   if(slide>0)slide-=dt;
   if(invuln>0)invuln-=dt;
+  if(hurt>0)hurt-=dt;
   for(const k in power)if(power[k]>0)power[k]=Math.max(0,power[k]-dt);
   const html=Object.keys(power).filter(k=>power[k]>0).map(k=>`<span class="pw">${PW[k].label} ${Math.ceil(power[k])}s</span>`).join('');
   if($('powers').innerHTML!==html)$('powers').innerHTML=html;
@@ -337,7 +341,11 @@ function update(dt){
         const hit=it.kind==='full'||(it.kind==='low'&&y<.75)||(it.kind==='high'&&!(slide>0&&y<.5));
         if(hit){
           if(power.shield>0){power.shield=0;invuln=1.3;shake=.25;gone=true;toast('Shield saved you!',1.2);tone(180,.3,'square',.1,200)}
-          else{gameOver();return}
+          else{
+            lives--;hearts();
+            if(lives<=0){gameOver();return}
+            hurt=invuln=1.8;shake=.35;gone=true;tone(160,.35,'sawtooth',.1,-60);toast(lives===1?'Last life!':lives+' lives left',1.3);
+          }
         }
       }
     }
@@ -357,7 +365,8 @@ function draw(){
   u.legs.forEach((l,i)=>l.rotation.x=y>0?.6:(i?-run:run)*.8);
   u.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.2+Math.sin(animTime*(y>0?22:9))*.35));
   hero.rotation.z=state==='play'?((lane-1)*LANE-x)*-.1:0;
-  shield.visible=state==='play'&&(power.shield>0||invuln>0);shield.position.set(x,y+.85,0);
+  shield.visible=state==='play'&&(power.shield>0||(invuln>0&&hurt<=0));
+  hero.visible=!(state==='play'&&hurt>0&&Math.floor(hurt*10)%2); /* blink after a bump */shield.position.set(x,y+.85,0);
   if(state==='title'){
     hero.rotation.y=Math.PI+Math.sin(animTime*.8)*.7; /* face the player */
     const wide=camera.aspect>1;
