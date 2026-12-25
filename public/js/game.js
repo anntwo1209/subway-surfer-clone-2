@@ -169,6 +169,8 @@ function initAudio(){try{ac=ac||new(window.AudioContext||window.webkitAudioConte
 /* ---------- game state ---------- */
 let state='title',pick=store.get('pick','merlion'),hero,items=[];
 const LIVES=3;
+const SHARE_URL='https://subway-surfer-clone-2.vercel.app'; /* added to shared messages and the score card */
+let countT=0,lastRun=null,shareFile=null,shareBlob=null,shareText='';
 let chain=0,bestChain=0,coach=null;
 const tier=()=>chain>=15?3:chain>=6?2:1;
 const mult=()=>tier()*(power.double>0?2:1);
@@ -297,12 +299,12 @@ for(const ev of['pointerup','pointercancel'])addEventListener(ev,()=>touch=null)
 document.addEventListener('touchmove',e=>{if(!e.target.closest('.screen'))e.preventDefault()},{passive:false});
 addEventListener('keydown',e=>{
   const k={ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',ArrowUp:'up',w:'up',' ':'up',ArrowDown:'down',s:'down'}[e.key];
-  if(e.key==='Escape'||e.key==='p'){state==='play'?pauseGame():state==='paused'&&resume();return}
+  if(e.key==='Escape'||e.key==='p'){if(!$('share').hidden){$('share').hidden=true;return}state==='play'||state==='count'?pauseGame():state==='paused'&&resume();return}
   if(k&&state==='play'){e.preventDefault();act(k)}
 });
 
 /* ---------- screens ---------- */
-function show(id){for(const s of['title','paused','over'])$(s).hidden=s!==id;$('hud').hidden=!(state==='play'||state==='paused')}
+function show(id){for(const s of['title','paused','over'])$(s).hidden=s!==id;$('share').hidden=true;$('hud').hidden=!(state==='play'||state==='paused'||state==='count')}
 function chapterLine(){
   if(story.ch>=CHAPTERS.length)return'All five landmarks are awake. Run for your best score!';
   const c=CHAPTERS[story.ch];return`Chapter ${story.ch+1} of ${CHAPTERS.length}: ${c.name} · ${c.goal} ${Math.floor(story.n)}/${c.need}`;
@@ -310,8 +312,8 @@ function chapterLine(){
 function toTitle(){state='title';hurt=0;coach=null;chain=0;clearItems();setChapter();hero.position.set(0,0,0);hero.rotation.set(0,0,0);x=y=0;slide=0;shield.visible=false;$('chapter').textContent=chapterLine();show('title')}
 function start(practise){initAudio();state='play';reset();setChapter();show('');quest();$('powers').textContent='';if(practise||(!store.get('coached',false)&&!store.get('best',0))){lesson(0);$('skip').hidden=false;$('toast').classList.remove('on')}
   else toast(story.ch<CHAPTERS.length?CHAPTERS[story.ch].name:'Singapura is awake',1.8);if(document.activeElement)document.activeElement.blur()}
-function pauseGame(){if(state!=='play')return;state='paused';show('paused')}
-function resume(){state='play';show('');last=performance.now()}
+function pauseGame(){if(state!=='play'&&state!=='count')return;state='paused';$('count').hidden=true;show('paused')}
+function resume(){state='count';countT=3;$('count').textContent='';$('count').hidden=false;show('');$('toast').classList.remove('on');document.activeElement&&document.activeElement.blur();last=performance.now()}
 function toast(t,s){$('toast').textContent=t;$('toast').classList.add('on');toastT=s}
 function quest(){
   const c=CHAPTERS[story.ch];
@@ -337,14 +339,82 @@ function gameOver(){
   $('final').textContent=s;
   $('tdist').textContent=Math.floor(dist);$('tstars').textContent=stars;$('tchain').textContent=bestChain;$('tbest').textContent=Math.max(s,best);
   const c=CHAPTERS[story.ch];
+  lastRun={score:s,metres:Math.floor(dist),stars,chain:bestChain,record,goal:c?c.left(Math.max(1,Math.ceil(c.need-story.n))):'All five landmarks are awake',woke:woke[woke.length-1]};
   $('progress').textContent=(record&&woke.length?woke[woke.length-1]+' ':'')+(c?c.left(Math.max(1,Math.ceil(c.need-story.n))):'All five landmarks are awake. Beat your best!');
   const bar=$('goalbar').firstChild;bar.style.width='0';
   setTimeout(()=>bar.style.width=(c?Math.min(100,story.n/c.need*100):100)+'%',120);
   $('confetti').textContent='';
   if(record||woke.length)for(let i=0;i<70;i++){const k=document.createElement('i');k.style.cssText=`left:${Math.random()*100}%;background:${['#ffd66b','#ff8ac0','#6ff0e6','#a47cff'][i%4]};animation-duration:${1.8+Math.random()*1.6}s;animation-delay:${Math.random()*.6}s`;$('confetti').append(k)}
   /* a short pause so a late swipe or tap cannot restart by accident */
-  for(const id of['again','home','replay']){$(id).disabled=true;setTimeout(()=>$(id).disabled=false,600)}
+  for(const id of['again','home','replay','sharebtn']){$(id).disabled=true;setTimeout(()=>$(id).disabled=false,600)}
   show('over');
+}
+
+/* ---------- bumps ---------- */
+function bump(ms){
+  const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on');
+  try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}
+}
+
+/* ---------- share card ---------- */
+let snap=null;
+function portrait(){
+  if(!snap){
+    const r=new T.WebGLRenderer({antialias:true,alpha:true});r.setSize(720,720,false);
+    const sc=new T.Scene(),cam=new T.PerspectiveCamera(34,1,.1,50),l=new T.DirectionalLight(0xffd9f0,.6);
+    l.position.set(4,8,6);sc.add(new T.HemisphereLight(0xcfc0ff,0x40206a,.85),l);
+    cam.position.set(0,1.9,5);cam.lookAt(0,.95,0);snap={r,sc,cam};
+  }
+  const g=makeCreature(pick);g.rotation.y=Math.PI+.35;snap.sc.add(g);
+  snap.r.render(snap.sc,snap.cam);snap.sc.remove(g);return snap.r.domElement;
+}
+function scoreCard(run){
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const g=cv.getContext('2d'),bg=g.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#140c33');bg.addColorStop(.6,'#2a1757');bg.addColorStop(1,'#4a2377');
+  g.fillStyle=bg;g.fillRect(0,0,W,H);
+  for(let i=0;i<150;i++){g.fillStyle=`rgba(255,255,255,${.2+(i%5)*.14})`;g.beginPath();g.arc(i*397%W,i*i*131%(H*.62|0),1+i%3,0,7);g.fill()}
+  const text=(t,y,size,colour,weight=800)=>{
+    g.fillStyle=colour;g.textAlign='center';
+    do g.font=`${weight} ${size}px "Baloo 2",system-ui,sans-serif`;while(g.measureText(t).width>W-100&&--size>20);
+    g.fillText(t,W/2,y);
+  };
+  text('Starlight Singapura',130,92,'#ffffff');
+  try{g.drawImage(portrait(),190,150,700,700)}catch(e){}
+  text(run.record?'New best!':'My score',885,48,'#6ff0e6');
+  text(String(run.score),1045,180,'#ffd66b');
+  text(`${run.metres} m  ·  ★ ${run.stars}  ·  best chain ${run.chain}`,1125,42,'#ffffff',600);
+  text(run.woke||run.goal,1200,40,'#ff8ac0');
+  text('Can you beat my score?',1272,52,'#ffffff');
+  text(SHARE_URL.replace('https://',''),1322,32,'#c9bdf0',600);
+  return cv;
+}
+/* Inside Claude a plain download link does nothing, so saving goes through the downloads capability. */
+let downloads=null;
+if(window.claude&&window.claude.use){
+  $('save').hidden=true;
+  window.claude.use('downloads').then(d=>{downloads=d;$('save').hidden=!d}).catch(()=>{});
+  $('save').onclick=async e=>{
+    e.preventDefault();if(!downloads||!shareBlob)return;
+    try{await downloads.save({filename:'starlight-singapura.png',data:shareBlob});$('sharehint').textContent='Picture saved.'}
+    catch(err){if(err.code!=='declined')$('sharehint').textContent='Saving did not work here. Press and hold the picture to save it.'}
+  };
+}
+function openShare(){
+  if(!lastRun)return;
+  const cv=scoreCard(lastRun),url=cv.toDataURL('image/png');
+  $('shot').src=url;$('shot').alt=`Score card: ${lastRun.score} points`;$('save').href=url;
+  shareText=`I scored ${lastRun.score} in Starlight Singapura. Can you beat me?`+(SHARE_URL?' '+SHARE_URL:'');
+  shareFile=null;shareBlob=null;$('send').hidden=true;$('sharehint').textContent='Press and hold the picture to save it.';
+  $('share').hidden=false;
+  cv.toBlob(b=>{if(!b)return;shareBlob=b;
+    try{const f=new File([b],'starlight-singapura.png',{type:'image/png'});
+      if(navigator.canShare&&navigator.canShare({files:[f]})){shareFile=f;$('send').hidden=false}}catch(e){}
+  },'image/png');
+}
+async function sendShare(){
+  try{await navigator.share({files:[shareFile],text:shareText})}
+  catch(e){if(e.name!=='AbortError'){$('send').hidden=true;$('sharehint').textContent='Sharing is blocked here. Press and hold the picture to save it.'}}
 }
 
 /* ---------- update ---------- */
@@ -352,6 +422,13 @@ function update(dt){
   if(shake>0)shake=Math.max(0,shake-dt);
   if(state==='over')return;
   if(state==='paused')return;
+  if(state==='count'){
+    countT-=dt;
+    if(countT<=0){state='play';$('count').hidden=true;tone(990,.2,'triangle',.14);return}
+    const n=String(Math.ceil(countT));
+    if($('count').textContent!==n){$('count').textContent=n;tone(520,.12,'sine',.12)}
+    return;
+  }
   const playing=state==='play';
   const v=playing?speed:5;
   for(const d of dashes){d.position.z+=v*dt;if(d.position.z>10)d.position.z-=160}
@@ -401,9 +478,9 @@ function update(dt){
       if(invuln<=0&&p.z>-.45&&pz-back<.45&&Math.abs(p.x-x)<1.45){
         const hit=it.kind==='full'||(it.kind==='low'&&y<.75)||(it.kind==='high'&&!(slide>0&&y<.5));
         if(hit){
-          if(power.shield>0){power.shield=0;invuln=1.3;shake=.25;gone=true;toast('Shield saved you!',1.2);tone(180,.3,'square',.1,200)}
+          if(power.shield>0){power.shield=0;invuln=1.3;shake=.25;bump(50);gone=true;toast('Shield saved you!',1.2);tone(180,.3,'square',.1,200)}
           else{
-            lives--;hearts();setChain(0);
+            lives--;hearts();setChain(0);bump(lives?120:[120,70,200]);
             if(lives<=0){gameOver();return}
             hurt=invuln=1.8;shake=.35;gone=true;tone(160,.35,'sawtooth',.1,-60);toast(lives===1?'Last life!':lives+' lives left',1.3);
           }
@@ -420,14 +497,15 @@ function update(dt){
 /* ---------- draw ---------- */
 let animTime=0,last=performance.now(),acc=0;
 function draw(){
-  const u=hero.userData,run=state==='over'?0:Math.sin(animTime*(state==='play'?16:8));
-  const sliding=slide>0&&state==='play';
+  const u=hero.userData,run=state==='over'||state==='count'||state==='paused'?0:Math.sin(animTime*(state==='play'?16:8));
+  const sliding=slide>0&&state!=='title'&&state!=='over';
   hero.position.set(x,y+Math.abs(run)*.06,0);
   hero.scale.set(1.05,sliding?.55:1.05,1.05);
   u.legs.forEach((l,i)=>l.rotation.x=y>0?.6:(i?-run:run)*.8);
   u.wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.2+Math.sin(animTime*(y>0?22:9))*.35));
   hero.rotation.z=state==='play'?((lane-1)*LANE-x)*-.1:0;
-  shield.visible=state==='play'&&(power.shield>0||(invuln>0&&hurt<=0));
+  const running=state==='play'||state==='count'||state==='paused';
+  shield.visible=running&&(power.shield>0||(invuln>0&&hurt<=0));
   hero.visible=!(state==='play'&&hurt>0&&Math.floor(hurt*10)%2); /* blink after a bump */shield.position.set(x,y+.85,0);
   if(state==='title'){
     hero.rotation.y=Math.PI+Math.sin(animTime*.8)*.7; /* face the player */
@@ -459,6 +537,7 @@ function muteLabel(){$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttr
 $('mute').onclick=e=>{muted=!muted;store.set('muted',muted);muteLabel();e.currentTarget.blur()};
 $('start').onclick=$('again').onclick=()=>start(false);
 $('howto').onclick=()=>start(true);
+$('sharebtn').onclick=openShare;$('send').onclick=sendShare;$('shareclose').onclick=()=>{$('share').hidden=true};
 $('skip').onclick=e=>{e.currentTarget.blur();endCoach(true)};
 $('pause').onclick=pauseGame;$('resume').onclick=resume;$('quit').onclick=$('home').onclick=()=>{store.set('story',story);toTitle()};
 $('replay').onclick=()=>{story={ch:0,n:0};store.set('story',story);toTitle()};

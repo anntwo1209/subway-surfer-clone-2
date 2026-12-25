@@ -37,6 +37,10 @@ h1,h2,.num{font-family:"Baloo 2",system-ui,sans-serif;font-weight:800;line-heigh
 @keyframes sx{0%{transform:translateX(50px);opacity:0}20%{opacity:1}80%{transform:translateX(-50px);opacity:1}100%{transform:translateX(-50px);opacity:0}}
 @keyframes su{0%{transform:translateY(40px);opacity:0}20%{opacity:1}80%{transform:translateY(-35px);opacity:1}100%{transform:translateY(-35px);opacity:0}}
 @keyframes sd{0%{transform:translateY(-35px);opacity:0}20%{opacity:1}80%{transform:translateY(40px);opacity:1}100%{transform:translateY(40px);opacity:0}}
+#count{position:absolute;top:34%;left:0;right:0;text-align:center;font:800 110px/1 "Baloo 2",system-ui,sans-serif;color:var(--gold);text-shadow:0 0 30px #ff8ac0,0 4px 10px #000}
+#flash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,40,90,.15) 30%,rgba(255,30,70,.8) 100%)}
+#flash.on{animation:bump .5s ease-out}
+@keyframes bump{0%{opacity:1}100%{opacity:0}}
 #skip{position:absolute;right:var(--pr);bottom:var(--pb);pointer-events:auto;font-size:14px}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:var(--pt) var(--pr) var(--pb) var(--pl);overflow-y:auto;touch-action:pan-y}
 #title{justify-content:space-between;gap:10px;text-align:center}
@@ -61,6 +65,13 @@ h1 span{display:block;color:var(--gold)}
 #goalbar{height:10px;background:rgba(255,255,255,.15);border-radius:8px;margin-top:6px;overflow:hidden}
 #goalbar i{display:block;height:100%;background:linear-gradient(90deg,var(--aqua),var(--gold));transition:width .9s ease-out}
 #again{min-height:64px;font-size:23px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row button{padding-left:6px;padding-right:6px;font-size:14px}
+#share{z-index:2;background:rgba(12,6,34,.94)}
+#share .card{max-height:100%;gap:8px}
+#shot{display:block;max-width:100%;max-height:calc(100vh - 250px);min-height:140px;margin:auto;border-radius:14px}
+@media (max-height:560px){#share .card{display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;max-width:520px;column-gap:14px}#shot{grid-row:1/span 4;height:calc(100vh - 56px);max-height:420px;width:auto}}
+#save{display:block;text-align:center;text-decoration:none;color:var(--text);padding:10px;min-height:44px;border:1px solid var(--line);border-radius:14px}
 #confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #confetti i{position:absolute;top:-16px;width:8px;height:14px;border-radius:2px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}

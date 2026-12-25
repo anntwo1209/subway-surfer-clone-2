@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+<div id="flash" aria-hidden="true"></div>
 <div id="hud" hidden>
   <div id="top">
     <div><div id="score" class="num">0</div><div id="stars">★ 0</div><div id="lives" role="img"></div><div id="chain" hidden></div></div>
@@ -28,6 +29,7 @@
   <div id="quest"><span id="qtext"></span><div id="bar"><i></i></div></div>
   <div id="powers"></div>
   <div id="toast" role="status"></div>
+  <div id="count" role="status" hidden></div>
   <div id="coach" role="status" hidden><div id="coachtext"></div><span id="hand" aria-hidden="true">👆</span></div>
   <button id="skip" hidden>Skip practice</button>
 </div>
@@ -44,6 +46,15 @@
   </div>
 </section>
 
+<section id="share" class="screen dim" hidden>
+  <div class="card" role="dialog" aria-label="Your score card">
+    <img id="shot" alt="">
+    <p id="sharehint" class="small">Press and hold the picture to save it.</p>
+    <button id="send" class="go" hidden>Share</button>
+    <a id="save" download="starlight-singapura.png">Save picture</a>
+    <button id="shareclose">Close</button>
+  </div>
+</section>
 <section id="paused" class="screen dim" hidden>
   <div class="card"><h2>Paused</h2><button id="resume" class="go">Keep running</button><button id="quit">Back to start</button></div>
 </section>
@@ -57,7 +68,7 @@
     </div>
     <div id="goal"><p id="progress"></p><div id="goalbar"><i></i></div></div>
     <button id="again" class="go">Run again</button>
-    <button id="home">Change creature</button>
+    <div class="row"><button id="sharebtn">Share my score</button><button id="home">Change creature</button></div>
     <button id="replay" hidden>Replay the story</button>
   </div>
 </section>
