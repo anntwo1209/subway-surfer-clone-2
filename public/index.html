@@ -22,12 +22,14 @@
 <body>
 <div id="hud" hidden>
   <div id="top">
-    <div><div id="score" class="num">0</div><div id="stars">★ 0</div><div id="lives" role="img"></div></div>
+    <div><div id="score" class="num">0</div><div id="stars">★ 0</div><div id="lives" role="img"></div><div id="chain" hidden></div></div>
     <div id="btns"><button id="mute" aria-label="Sound off">🔊</button><button id="pause" aria-label="Pause">❚❚</button></div>
   </div>
   <div id="quest"><span id="qtext"></span><div id="bar"><i></i></div></div>
   <div id="powers"></div>
   <div id="toast" role="status"></div>
+  <div id="coach" role="status" hidden><div id="coachtext"></div><span id="hand" aria-hidden="true">👆</span></div>
+  <button id="skip" hidden>Skip practice</button>
 </div>
 
 <section id="title" class="screen">
@@ -36,7 +38,7 @@
     <p id="chapter" class="small"></p>
     <div id="picks" role="group" aria-label="Choose your creature"></div>
     <button id="start" class="go">Start running</button>
-    <p class="small how">Swipe ← → to change lane, ↑ to jump, ↓ to slide. Arrow keys work too.</p>
+    <button id="howto" class="link">How to play</button>
     <button id="install" hidden>Install app</button>
     <p class="small">A little game by Purpose at Work</p>
   </div>
@@ -46,11 +48,14 @@
   <div class="card"><h2>Paused</h2><button id="resume" class="go">Keep running</button><button id="quit">Back to start</button></div>
 </section>
 <section id="over" class="screen dim" hidden>
+  <div id="confetti" aria-hidden="true"></div>
   <div class="card">
     <h2 id="overhead">Bumped!</h2>
     <div id="final" class="num">0</div>
-    <p id="summary"></p>
-    <p id="progress" class="small"></p>
+    <div id="tiles">
+      <div><b id="tdist">0</b>metres</div><div><b id="tstars">0</b>stars</div><div><b id="tchain">0</b>best chain</div><div><b id="tbest">0</b>best score</div>
+    </div>
+    <div id="goal"><p id="progress"></p><div id="goalbar"><i></i></div></div>
     <button id="again" class="go">Run again</button>
     <button id="home">Change creature</button>
     <button id="replay" hidden>Replay the story</button>

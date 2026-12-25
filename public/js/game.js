@@ -5,11 +5,11 @@ const store={get(k,d){try{const v=localStorage.getItem('starlight-'+k);return v=
 
 /* ---------- story ---------- */
 const CHAPTERS=[
- {name:'Merlion Park',goal:'Collect starlight',stat:'stars',need:60,side:0x3fd6e0,woke:'The Merlion wakes!'},
- {name:'Supertree Grove',goal:'Jump',stat:'jumps',need:25,side:0x6dff9c,woke:'The Supertrees bloom!'},
- {name:'Chinatown',goal:'Slide',stat:'slides',need:20,side:0xff6b6b,woke:'Chinatown lights up!'},
- {name:'Joo Chiat',goal:'Grab power-ups',stat:'powers',need:6,side:0xff8ac0,woke:'Joo Chiat shines!'},
- {name:'Marina Bay',goal:'Run metres',stat:'metres',need:2000,side:0xa98bff,woke:'Marina Bay is awake!'}];
+ {name:'Merlion Park',left:n=>`${n} more star${n>1?'s':''} to wake the Merlion`,goal:'Collect starlight',stat:'stars',need:60,side:0x3fd6e0,woke:'The Merlion wakes!'},
+ {name:'Supertree Grove',left:n=>`${n} more jump${n>1?'s':''} to make the Supertrees bloom`,goal:'Jump',stat:'jumps',need:25,side:0x6dff9c,woke:'The Supertrees bloom!'},
+ {name:'Chinatown',left:n=>`${n} more slide${n>1?'s':''} to light up Chinatown`,goal:'Slide',stat:'slides',need:20,side:0xff6b6b,woke:'Chinatown lights up!'},
+ {name:'Joo Chiat',left:n=>`${n} more power-up${n>1?'s':''} to make Joo Chiat shine`,goal:'Grab power-ups',stat:'powers',need:6,side:0xff8ac0,woke:'Joo Chiat shines!'},
+ {name:'Marina Bay',left:n=>`${n} more metre${n>1?'s':''} to wake Marina Bay`,goal:'Run metres',stat:'metres',need:2000,side:0xa98bff,woke:'Marina Bay is awake!'}];
 let story=store.get('story',{ch:0,n:0});
 
 /* ---------- renderer ---------- */
@@ -169,6 +169,46 @@ function initAudio(){try{ac=ac||new(window.AudioContext||window.webkitAudioConte
 /* ---------- game state ---------- */
 let state='title',pick=store.get('pick','merlion'),hero,items=[];
 const LIVES=3;
+let chain=0,bestChain=0,coach=null;
+const tier=()=>chain>=15?3:chain>=6?2:1;
+const mult=()=>tier()*(power.double>0?2:1);
+function setChain(n){
+  const before=tier();chain=n;bestChain=Math.max(bestChain,n);
+  const el=$('chain');el.hidden=tier()<2&&n<3;el.textContent=tier()>1?`×${tier()} · ${n} chain`:`${n} chain`;
+  if(tier()>before){toast('Starlight chain ×'+tier()+'!',1.1);tone(784,.2,'triangle',.14);tone(1175,.3,'triangle',.14,0,.1)}
+}
+const LESSONS=[
+  {kind:'full',lanes:l=>[l],stop:-6,ok:['left','right'],dir:'left',text:'Swipe left or right to change lane',key:'← →'},
+  {kind:'low',lanes:()=>[0,1,2],stop:-4,ok:['up'],dir:'up',text:'Swipe up to jump',key:'↑'},
+  {kind:'high',lanes:()=>[0,1,2],stop:-4,ok:['down'],dir:'down',text:'Swipe down to slide',key:'↓'}];
+const KEYS=matchMedia('(pointer:fine)').matches;
+function lesson(i){
+  coach={step:i,frozen:false,done:false};
+  for(const l of LESSONS[i].lanes(lane))add('ob',LESSONS[i].kind,l,-30);
+}
+function hint(on){
+  $('coach').hidden=!on;if(!on)return;
+  const L=LESSONS[coach.step];$('coach').className=L.dir;
+  $('coachtext').textContent=KEYS?`${L.text} (${L.key} key)`:L.text;
+}
+function endCoach(skipped){
+  coach=null;hint(false);$('skip').hidden=true;store.set('coached',true);clearItems();
+  time=0;speed=14;nextRow=28;safeLane=lane;
+  toast(skipped?'Off you go!':'You’re ready!',1.4);quest();
+}
+/* Practice: the world stops short of each obstacle until the right move is made. */
+function coachStep(dt){
+  const L=LESSONS[coach.step],ob=items.filter(i=>i.type==='ob');
+  if(!coach.done&&!coach.frozen&&ob.some(i=>i.m.position.z>=L.stop)){coach.frozen=true;hint(true)}
+  if(coach.frozen)return 0;
+  const d=12*dt;
+  for(const i of ob)i.m.position.z+=d;
+  if(ob.length&&ob[0].m.position.z>5){
+    clearItems();
+    if(coach.step<LESSONS.length-1){toast('Nice!',.8);lesson(coach.step+1)}else endCoach();
+  }
+  return d;
+}
 let lives,hurt,lane,x,y,vy,slide,speed,dist,score,stars,time,nextRow,power,invuln,safeLane,woke,toastT,shake=0;
 const shield=new T.Mesh(G.ball,new T.MeshBasicMaterial({color:0x6ff0e6,transparent:true,opacity:.24,blending:T.AdditiveBlending,depthWrite:false}));shield.scale.setScalar(2.3);scene.add(shield);
 function setHero(){if(hero)scene.remove(hero);hero=makeCreature(pick);scene.add(hero)}
@@ -176,7 +216,8 @@ function clearItems(){items.forEach(i=>scene.remove(i.m));items=[]}
 function hearts(){$('lives').textContent='❤️'.repeat(lives)+'🖤'.repeat(LIVES-lives);$('lives').setAttribute('aria-label',lives+' of '+LIVES+' lives left')}
 function reset(){
   clearItems();lives=LIVES;hurt=0;hero.visible=true;hearts();lane=1;x=0;y=0;vy=0;slide=0;speed=14;dist=0;score=0;stars=0;time=0;nextRow=28;invuln=0;safeLane=1;woke=[];
-  power={magnet:0,shield:0,double:0};hero.position.set(0,0,0);hero.rotation.set(0,0,0);
+  power={magnet:0,shield:0,double:0};
+  coach=null;chain=0;bestChain=0;$('chain').hidden=true;$('coach').hidden=true;$('skip').hidden=true;hero.position.set(0,0,0);hero.rotation.set(0,0,0);
 }
 
 /* ---------- obstacles and pickups ---------- */
@@ -234,6 +275,11 @@ function spawnRow(z,gap){
 /* ---------- controls ---------- */
 function act(a){
   if(state!=='play')return;
+  if(coach){ /* only the move being taught, once the hint is up */
+    if(!coach.frozen||!LESSONS[coach.step].ok.includes(a))return;
+    if((a==='left'&&lane===0)||(a==='right'&&lane===2))return;
+    coach.frozen=false;coach.done=true;hint(false);
+  }
   if(a==='left'&&lane>0){lane--;tone(330,.08,'triangle',.08,120)}
   if(a==='right'&&lane<2){lane++;tone(330,.08,'triangle',.08,120)}
   if(a==='up'&&y<=.01){vy=12;slide=0;progress('jumps',1);tone(400,.2,'sine',.1,400)}
@@ -261,8 +307,9 @@ function chapterLine(){
   if(story.ch>=CHAPTERS.length)return'All five landmarks are awake. Run for your best score!';
   const c=CHAPTERS[story.ch];return`Chapter ${story.ch+1} of ${CHAPTERS.length}: ${c.name} · ${c.goal} ${Math.floor(story.n)}/${c.need}`;
 }
-function toTitle(){state='title';hurt=0;clearItems();setChapter();hero.position.set(0,0,0);hero.rotation.set(0,0,0);x=y=0;slide=0;shield.visible=false;$('chapter').textContent=chapterLine();show('title')}
-function start(){initAudio();state='play';reset();setChapter();show('');quest();$('powers').textContent='';toast(story.ch<CHAPTERS.length?CHAPTERS[story.ch].name:'Singapura is awake',1.8);if(document.activeElement)document.activeElement.blur()}
+function toTitle(){state='title';hurt=0;coach=null;chain=0;clearItems();setChapter();hero.position.set(0,0,0);hero.rotation.set(0,0,0);x=y=0;slide=0;shield.visible=false;$('chapter').textContent=chapterLine();show('title')}
+function start(practise){initAudio();state='play';reset();setChapter();show('');quest();$('powers').textContent='';if(practise||(!store.get('coached',false)&&!store.get('best',0))){lesson(0);$('skip').hidden=false;$('toast').classList.remove('on')}
+  else toast(story.ch<CHAPTERS.length?CHAPTERS[story.ch].name:'Singapura is awake',1.8);if(document.activeElement)document.activeElement.blur()}
 function pauseGame(){if(state!=='play')return;state='paused';show('paused')}
 function resume(){state='play';show('');last=performance.now()}
 function toast(t,s){$('toast').textContent=t;$('toast').classList.add('on');toastT=s}
@@ -272,7 +319,7 @@ function quest(){
   $('bar').firstChild.style.width=(c?Math.min(100,story.n/c.need*100):100)+'%';
 }
 function progress(stat,n){
-  const c=CHAPTERS[story.ch];if(!c||c.stat!==stat||state!=='play')return;
+  const c=CHAPTERS[story.ch];if(!c||c.stat!==stat||state!=='play'||coach)return;
   story.n+=n;
   if(story.n>=c.need){
     woke.push(c.woke);story={ch:story.ch+1,n:0};store.set('story',story);
@@ -285,11 +332,18 @@ let nextScene=0;
 function gameOver(){
   state='over';store.set('story',story);tone(220,.5,'sawtooth',.1,-160);shake=.4;
   const best=store.get('best',0),s=Math.floor(score);if(s>best)store.set('best',s);
-  $('overhead').textContent=s>best&&best>0?'New best!':'Bumped!';
+  const record=s>best&&best>0;
+  $('overhead').textContent=record?'New best!':woke.length?woke[woke.length-1]:'Bumped!';
   $('final').textContent=s;
-  $('summary').textContent=`${Math.floor(dist)} m · ★ ${stars} · Best ${Math.max(s,best)}`;
-  $('progress').textContent=(woke.length?woke.join(' ')+' ':'')+chapterLine();
-  $('replay').hidden=story.ch<CHAPTERS.length;
+  $('tdist').textContent=Math.floor(dist);$('tstars').textContent=stars;$('tchain').textContent=bestChain;$('tbest').textContent=Math.max(s,best);
+  const c=CHAPTERS[story.ch];
+  $('progress').textContent=(record&&woke.length?woke[woke.length-1]+' ':'')+(c?c.left(Math.max(1,Math.ceil(c.need-story.n))):'All five landmarks are awake. Beat your best!');
+  const bar=$('goalbar').firstChild;bar.style.width='0';
+  setTimeout(()=>bar.style.width=(c?Math.min(100,story.n/c.need*100):100)+'%',120);
+  $('confetti').textContent='';
+  if(record||woke.length)for(let i=0;i<70;i++){const k=document.createElement('i');k.style.cssText=`left:${Math.random()*100}%;background:${['#ffd66b','#ff8ac0','#6ff0e6','#a47cff'][i%4]};animation-duration:${1.8+Math.random()*1.6}s;animation-delay:${Math.random()*.6}s`;$('confetti').append(k)}
+  /* a short pause so a late swipe or tap cannot restart by accident */
+  for(const id of['again','home','replay']){$(id).disabled=true;setTimeout(()=>$(id).disabled=false,600)}
   show('over');
 }
 
@@ -305,8 +359,14 @@ function update(dt){
   if(lmAwake<lmTarget){lmAwake=Math.min(1,lmAwake+dt*.8);paintLandmark()}
   animTime+=dt;
   if(!playing)return;
-  time+=dt;speed=Math.min(31,14+time*.12);
-  const d=speed*dt;dist+=d;score+=d*(power.double>0?2:1);progress('metres',d);
+  let d;
+  if(coach){d=coachStep(dt);
+    for(const p of props)p.position.z-=(v*dt-d); /* scenery follows the practice pace */
+    for(const q of dashes)q.position.z-=(v*dt-d);
+  }else{
+    time+=dt;speed=Math.min(31,14+time*.12);
+    d=speed*dt;dist+=d;score+=d*mult();progress('metres',d);
+  }
   if(nextScene>0&&(nextScene-=dt)<=0){setChapter();quest();if(story.ch<CHAPTERS.length)toast('Next: '+CHAPTERS[story.ch].name,2)}
   if(toastT>0&&(toastT-=dt)<=0)$('toast').classList.remove('on');
   x+=((lane-1)*LANE-x)*Math.min(1,dt*16);
@@ -318,20 +378,21 @@ function update(dt){
   const html=Object.keys(power).filter(k=>power[k]>0).map(k=>`<span class="pw">${PW[k].label} ${Math.ceil(power[k])}s</span>`).join('');
   if($('powers').innerHTML!==html)$('powers').innerHTML=html;
 
-  nextRow-=d;
-  if(nextRow<=0){
+  if(!coach)nextRow-=d;
+  if(!coach&&nextRow<=0){
     const gap=speed*Math.max(.85,1.4-time*.0045);
     spawnRow(-85+nextRow,gap);nextRow+=gap;
   }
-  for(let i=items.length-1;i>=0;i--){
+  for(let i=coach?-1:items.length-1;i>=0;i--){
     const it=items[i],p=it.m.position,pz=p.z;p.z+=d;
     let gone=p.z>10;
     if(it.type==='pick'){
       it.m.rotation.y+=dt*3;
       if(it.kind==='star'&&power.magnet>0&&p.z>-18&&p.z<3){p.x+=(x-p.x)*Math.min(1,dt*10);p.y+=(y+.9-p.y)*Math.min(1,dt*10);p.z+=(0-p.z)*Math.min(1,dt*6)}
-      if(p.z>-.8&&pz<.8&&Math.abs(p.x-x)<1.1&&Math.abs(p.y-(y+.8))<1.3){
+      if(it.kind==='star'&&!it.missed&&pz>=.8){it.missed=true;if(chain)setChain(0)}
+      if(!it.missed&&p.z>-.8&&pz<.8&&Math.abs(p.x-x)<1.1&&Math.abs(p.y-(y+.8))<1.3){
         gone=true;
-        if(it.kind==='star'){stars++;score+=power.double>0?20:10;progress('stars',1);tone(880+(stars%8)*60,.09,'sine',.09)}
+        if(it.kind==='star'){stars++;setChain(chain+1);score+=10*mult();progress('stars',1);tone(880+Math.min(chain,20)*45,.09,'sine',.09)}
         else{power[it.kind]=PW[it.kind].time;progress('powers',1);toast(PW[it.kind].label+'!',1.2);tone(520,.35,'triangle',.16,520)}
       }
     }else{
@@ -342,7 +403,7 @@ function update(dt){
         if(hit){
           if(power.shield>0){power.shield=0;invuln=1.3;shake=.25;gone=true;toast('Shield saved you!',1.2);tone(180,.3,'square',.1,200)}
           else{
-            lives--;hearts();
+            lives--;hearts();setChain(0);
             if(lives<=0){gameOver();return}
             hurt=invuln=1.8;shake=.35;gone=true;tone(160,.35,'sawtooth',.1,-60);toast(lives===1?'Last life!':lives+' lives left',1.3);
           }
@@ -351,6 +412,7 @@ function update(dt){
     }
     if(gone){scene.remove(it.m);items.splice(i,1)}
   }
+  hero.userData.halo.scale.setScalar(3.2+(tier()-1)*1.4);hero.userData.halo.material.opacity=.28+(tier()-1)*.2;
   $('score').textContent=Math.floor(score);$('stars').textContent='★ '+stars;
   music();
 }
@@ -395,7 +457,9 @@ CREATURES.forEach(c=>{
 });
 function muteLabel(){$('mute').textContent=muted?'🔇':'🔊';$('mute').setAttribute('aria-label',muted?'Sound on':'Sound off')}
 $('mute').onclick=e=>{muted=!muted;store.set('muted',muted);muteLabel();e.currentTarget.blur()};
-$('start').onclick=$('again').onclick=start;
+$('start').onclick=$('again').onclick=()=>start(false);
+$('howto').onclick=()=>start(true);
+$('skip').onclick=e=>{e.currentTarget.blur();endCoach(true)};
 $('pause').onclick=pauseGame;$('resume').onclick=resume;$('quit').onclick=$('home').onclick=()=>{store.set('story',story);toTitle()};
 $('replay').onclick=()=>{story={ch:0,n:0};store.set('story',story);toTitle()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseGame();store.set('story',story);if(ac)ac.suspend()}else if(ac)ac.resume();last=performance.now()});
